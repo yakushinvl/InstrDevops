@@ -41,5 +41,13 @@ check "Контейнер СУБД в состоянии healthy" "healthy" "$(d
 check "Порты 5000 и 5432 не открыты на 0.0.0.0" "0" "$(ss -tln | awk '$4 ~ /:(5000|5432)$/ && $4 !~ /^127\.0\.0\.1:/' | wc -l)"
 check "Права файла ~/app/.env равны 600" "600" "$(stat -c '%a' ~/app/.env 2>/dev/null || echo 'missing')"
 
+
+echo "[6] Контрольная работа № 2"
+check "Контейнер redis в состоянии healthy" "healthy" "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose --project-directory ~/kr2 ps -q redis)" 2>/dev/null || echo 'missing')"
+check "Порт 8002 опубликован только на 127.0.0.1" "127.0.0.1:8002" "$(docker compose --project-directory ~/kr2 port app 8002 2>/dev/null || echo 'missing')"
+check "Права файла ~/kr2/.env равны 600" "600" "$(stat -c '%a' ~/kr2/.env 2>/dev/null || echo 'missing')"
+check "Сертификат kr2.crt действует не менее 30 дней" "ok" "$(openssl x509 -in /etc/ssl/certs/kr2.crt -noout -checkend $((30*86400)) >/dev/null 2>&1 && echo 'ok' || echo 'fail')"
+check "Ресурс kr2 активирован в Nginx" "ok" "$(test -L /etc/nginx/sites-enabled/kr2 && echo 'ok' || echo 'fail')"
+
 echo "Пройдено: $PASS, не пройдено: $FAIL"
 [[ $FAIL -eq 0 ]] && exit 0 || exit 1
