@@ -58,3 +58,13 @@
 - Закрытый ключ: `/etc/ssl/private/devops.key` (права `600`, владелец `root`).
 - Команда формирования сертификата:
   `sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/devops.key -out /etc/ssl/certs/devops.crt -subj "/CN=devops.local" -addext "subjectAltName=DNS:devops.local"`
+
+## 9. Контейнеризация
+- Движок: Docker Engine 29.10.1 и плагин Docker Compose v5.8.1, установлены из официального репозитория Docker (`docker-ce`, `docker-compose-plugin`).
+- Пользователи группы `docker`: `devops` (имеет право `sudo`).
+- Расположение проекта на сервере: `~/app/` (`Dockerfile`, `docker-compose.yml`, `app.py`, `requirements.txt`, `.dockerignore`).
+- Файл секретов: `~/app/.env` (права `600`, владелец `devops`, исключён из Git и образа).
+- Сервисы:
+  - `db`: образ `postgres:16-alpine`, именованный том `db_data` (`/var/lib/postgresql/data`), сеть `backend`, проверка готовности `pg_isready`, порт `5432` не опубликован.
+  - `app`: образ `devops-app:1.0` (пользователь `app`, порт `5000`), зависит от `db` с условием `service_healthy`, опубликован на `127.0.0.1:5000:5000`, сеть `backend`, `restart: unless-stopped`.
+- Обратный прокси-сервер: в `/etc/nginx/sites-available/devops-site` добавлен блок `location /app/` с `proxy_pass http://127.0.0.1:5000/` и передачей заголовков `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto`.
