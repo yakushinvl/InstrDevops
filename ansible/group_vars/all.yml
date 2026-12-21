@@ -1,0 +1,6 @@
+---
+app_image: "ghcr.io/yakushinvl/devops-ci-app"
+app_tag: "fa78eb65c64e11a5c944d446cda8d80d78120cf4"
+app_container_name: "devops-ci-app"
+app_host_port: 5000
+app_internal_port: 5000

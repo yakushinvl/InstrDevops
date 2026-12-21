@@ -68,3 +68,23 @@
   - `db`: образ `postgres:16-alpine`, именованный том `db_data` (`/var/lib/postgresql/data`), сеть `backend`, проверка готовности `pg_isready`, порт `5432` не опубликован.
   - `app`: образ `devops-app:1.0` (пользователь `app`, порт `5000`), зависит от `db` с условием `service_healthy`, опубликован на `127.0.0.1:5000:5000`, сеть `backend`, `restart: unless-stopped`.
 - Обратный прокси-сервер: в `/etc/nginx/sites-available/devops-site` добавлен блок `location /app/` с `proxy_pass http://127.0.0.1:5000/` и передачей заголовков `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto`.
+
+## 10. Ansible
+- Расположение проекта: `~/InstrDevops/ansible` в файловой системе WSL (ветка `feature/ansible` репозитория `https://github.com/yakushinvl/InstrDevops`).
+- Управляющий узел: WSL (Ubuntu 24.04) с Ansible 2.16.3, коллекциями `ansible.posix` 1.6.2, `community.docker` 4.5.0, `community.general` 9.5.0 и утилитой `sshpass` для первичного запуска по паролю.
+- Управляемый узел: ВМ `devops-vm` (Ubuntu Server 24.04, Host-only IP `192.168.56.101`, SSH-порт `22`).
+- Inventory:
+  - `inventory/bootstrap.ini`: первичный запуск от пользователя `student` по паролю с `--ask-pass --ask-become-pass`;
+  - `inventory/prod.ini`: последующие неинтерактивные запуски от пользователя `devops` по ключу `~/.ssh/devops_vm`.
+- Учётные записи: `student` используется только для bootstrap; `devops` получает беспарольный `sudo`, входит в группу `docker` и используется для всех повторных запусков.
+- Роли и ответственность:
+  - `base`: проверка платформы Ubuntu 24.04 amd64, базовые пакеты (включая `python3-debian` и `python3-requests`), официальный репозиторий Docker через `deb822_repository` и служба `docker`;
+  - `ssh`: создание `devops`, установка открытого ключа, `sudoers`, hardening SSH (`/etc/ssh/sshd_config.d/00-ansible-hardening.conf`) с уведомлением `Restart SSH`, правила и включение UFW (порты `22`, `80`);
+  - `nginx`: установка Nginx, шаблон reverse proxy `devops-ci-app.conf.j2`, отключение `default`, подключение `devops-ci-app` и обработчики `Validate Nginx before reload` + `Reload Nginx`;
+  - `app`: добавление `devops` в группу `docker`, загрузка образа из GHCR по полному SHA, контейнер `devops-ci-app` с публикацией `127.0.0.1:5000:5000` и ожидание `GET /health`.
+- Параметры приложения в `group_vars/all.yml`: образ `ghcr.io/yakushinvl/devops-ci-app`, тег `fa78eb65c64e11a5c944d446cda8d80d78120cf4`, контейнер `devops-ci-app`, порт `5000`, health endpoint `http://127.0.0.1:5000/health`.
+- Команды запуска (из каталога `~/InstrDevops/ansible`):
+  - первичный bootstrap: `ansible-playbook -i inventory/bootstrap.ini site.yml --ask-pass --ask-become-pass`;
+  - повторный деплой: `ansible-playbook site.yml`;
+  - read-only аудит: `ansible-playbook verify.yml`.
+- Пароли, закрытые ключи и содержимое секретных файлов в репозиторий и документацию не включаются; ключ `~/.ssh/devops_vm` хранится только в домашнем каталоге управляющего узла с правами `0600`.
